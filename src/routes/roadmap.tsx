@@ -134,7 +134,7 @@ function RoadmapPage() {
         career_slug: roadmap.careerSlug,
         title: roadmap.title,
         source: roadmap.source,
-        steps: roadmap.stages as unknown as Json,
+        steps: roadmap.stages as unknown as NonNullable<Json>,
         completed_steps: completed,
         is_active: true,
         updated_at: new Date().toISOString(),

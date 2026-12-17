@@ -6,15 +6,29 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 const sel = (s: string): string => s;
 
-function createPublicClient() {
+function createPublicClient(url: string | undefined, key: string | undefined) {
+  if (!url || !key) {
+    throw new Error("Missing SUPABASE_URL or SUPABASE_PUBLISHABLE_KEY");
+  }
+
   return createClient<Database>(
-    process.env.SUPABASE_URL!,
-    process.env.SUPABASE_PUBLISHABLE_KEY!,
+    url,
+    key,
     {
       auth: {
         persistSession: false,
         autoRefreshToken: false,
         storage: undefined,
+      },
+      global: {
+        fetch: (input, init) => {
+          const headers = new Headers(init?.headers);
+          if (key.startsWith("sb_") && headers.get("Authorization") === `Bearer ${key}`) {
+            headers.delete("Authorization");
+          }
+          headers.set("apikey", key);
+          return fetch(input, { ...init, headers });
+        },
       },
     },
   );
@@ -40,7 +54,7 @@ const listSchema = z.object({
 export const listColleges = createServerFn({ method: "GET" })
   .inputValidator((data) => listSchema.parse(data))
   .handler(async ({ data }) => {
-    const supabase = createPublicClient();
+    const supabase = createPublicClient(process.env["SUPABASE_URL"], process.env["SUPABASE_PUBLISHABLE_KEY"]);
     let q = supabase.from("colleges").select(sel("*"), { count: "exact" });
 
     if (data.q) {
@@ -79,7 +93,7 @@ const slugSchema = z.object({ slug: z.string().min(1) });
 export const getCollegeBySlug = createServerFn({ method: "GET" })
   .inputValidator((data) => slugSchema.parse(data))
   .handler(async ({ data }) => {
-    const supabase = createPublicClient();
+    const supabase = createPublicClient(process.env["SUPABASE_URL"], process.env["SUPABASE_PUBLISHABLE_KEY"]);
     const { data: row, error } = await supabase
       .from("colleges")
       .select(sel("*"))
@@ -92,7 +106,7 @@ export const getCollegeBySlug = createServerFn({ method: "GET" })
   });
 
 export const getCollegeFilters = createServerFn({ method: "GET" }).handler(async () => {
-  const supabase = createPublicClient();
+  const supabase = createPublicClient(process.env["SUPABASE_URL"], process.env["SUPABASE_PUBLISHABLE_KEY"]);
   const { data: rows, error } = await supabase
     .from("colleges")
     .select(sel("state, type, category, courses, entrance_exams"))
